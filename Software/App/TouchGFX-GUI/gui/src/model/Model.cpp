@@ -1651,6 +1651,28 @@ void Model::onDataEvent(const B2GEvent::MediaControlRequest &evt)
     application().gotoMediaControlScreenNoTransition();
 }
 
+void Model::onDataEvent(const B2GEvent::CameraShutterRequest &evt)
+{
+    (void) evt;
+
+    // The music hold's two gates. A screen running a list on held buttons
+    // keeps the hold (the top menu scrolls up on a held L1), and so does an
+    // app that turned the system holds off: UNA's Timer, which scrolls its
+    // digits on a held L1, has enMusicControl off for the same reason. Unlike
+    // the music hold this opens no screen, so the app on screen -- a workout,
+    // say -- stays where it is; the backend answers with a vibration.
+    if (mL2HoldClaimed) {
+        return;
+    }
+
+    auto app = getActiveApp();
+    if (app && !app->caps.enMusicControl) {
+        return;
+    }
+
+    mBackend.sendEventToBackend(G2BEvent::CameraShutter{});
+}
+
 void Model::onDataEvent(const B2GEvent::FindPhoneConfirmation &evt)
 {
     LOG_DEBUG("FindPhoneConfirmation\n");

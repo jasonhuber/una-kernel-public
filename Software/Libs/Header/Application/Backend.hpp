@@ -192,6 +192,10 @@ private:
     OS::Timer<Backend> mMusicHoldTimer;
     static constexpr uint32_t skMusicHoldMs = 800;
 
+    // L1 held this long takes a photo on the phone (the remote's Volume Up).
+    OS::Timer<Backend> mCameraHoldTimer;
+    static constexpr uint32_t skCameraHoldMs = 800;
+
     bool mEpoSyncState = false;
 
     bool mBlePinRequested = false;
@@ -237,6 +241,7 @@ private:
     void bleMonitorTimCallback(void *arg);
     void findPhoneTimCallback(void *arg);
     void musicHoldTimCallback(void *arg);
+    void cameraHoldTimCallback(void *arg);
 
     bool isBleFirmwareFile(std::string_view path);
     bool isBleAppFile(std::string_view path);
@@ -288,6 +293,7 @@ private:
     void guiHandler(const G2BEvent::PhoneNotificationPositiveAction &evt);
     void guiHandler(const G2BEvent::PhoneNotificationNegativeAction &evt);
     void guiHandler(const G2BEvent::MediaRemoteCommand &evt);
+    void guiHandler(const G2BEvent::CameraShutter &evt);
 
     void guiHandler(const G2BEvent::FindPhone &evt);
     void guiHandler(const G2BEvent::RequestEpo &evt);

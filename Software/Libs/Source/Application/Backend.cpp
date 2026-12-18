@@ -93,6 +93,7 @@ void Backend::run()
     mBleMonitorTimer.init("BleMonitorTim", this, &Backend::bleMonitorTimCallback, true, nullptr);
     mFindPhoneTimer.init("FindPhoneTim", this, &Backend::findPhoneTimCallback, true, nullptr);
     mMusicHoldTimer.init("MusicHoldTim", this, &Backend::musicHoldTimCallback, false, nullptr);
+    mCameraHoldTimer.init("CameraHoldTim", this, &Backend::cameraHoldTimCallback, false, nullptr);
 
     WatchSettingsDebug settingsDebug = Settings::DebugManager::GetInstance().getSettings();
     if (settingsDebug.battCfg.logEnable) {
@@ -865,6 +866,25 @@ void Backend::guiHandler(const G2BEvent::MediaRemoteCommand &evt)
     if (pBleMediaService) {
         pBleMediaService->sendRemoteCommand(evt.command);
     }
+}
+
+void Backend::guiHandler(const G2BEvent::CameraShutter &evt)
+{
+    (void) evt;
+
+    // Volume Up is the shutter in the iPhone Camera app and most Android camera
+    // apps, as in the Shutter app. press() decides whether the link can take
+    // it (it sends before the phone re-subscribes, as a bonded phone may not)
+    // and blocks only for the key's hold, here on the Backend thread.
+    Ble::HidService *hid = Ble::HidService::instance();
+    const bool sent = (hid != nullptr) && hid->press(SDK::Remote::VOLUME_UP, 0);
+    LOG_INFO("Camera hold: %s (remote state %u)\n", sent ? "pressed" : "not sent",
+            hid ? static_cast<unsigned>(hid->state()) : 0u);
+
+    // The hold has no screen, so the wrist says what happened: one firm click
+    // for a photo, a double click when the phone could not be reached.
+    Vibro::GetInstance().play(sent ? Interface::IVibro::STRONG_CLICK_100
+                                   : Interface::IVibro::SHORT_DOUBLE_CLICK_STRONG_1_100);
 }
 
 void Backend::guiHandler(const G2BEvent::FindPhone &evt)
@@ -2403,18 +2423,28 @@ void Backend::onPress(Interface::IButtons::Id id)
 {
     ComponentFactory::GetInstance().getBacklight().on(backlightTimeoutMs());
 
-    // Arm the media-control hold only on a clean L2 press (no other button already
-    // held); any other button press cancels it, so it fires solely for L2 alone.
-    if (id == Interface::IButtons::Id::SW3) {
+    // Arm a system hold only on a clean press (no other button already held):
+    // L2 alone opens the media controls, L1 alone takes a photo on the phone.
+    // Any press cancels both first, so neither fires during a chord.
+    {
         Interface::IButtons &buttons = HWButtons::GetInstance();
-        bool otherHeld = buttons.get(Interface::IButtons::Id::SW1) ||
-                buttons.get(Interface::IButtons::Id::SW2) ||
-                buttons.get(Interface::IButtons::Id::SW4);
-        if (!otherHeld) {
-            mMusicHoldTimer.start(skMusicHoldMs);
+        bool otherHeld = false;
+        for (uint8_t i = 0; i < static_cast<uint8_t>(Interface::IButtons::Id::MAX_NUM); i++) {
+            const auto other = static_cast<Interface::IButtons::Id>(i);
+            if (other != id && buttons.get(other)) {
+                otherHeld = true;
+            }
         }
-    } else {
+
         mMusicHoldTimer.stop();
+        mCameraHoldTimer.stop();
+        if (!otherHeld) {
+            if (id == Interface::IButtons::Id::SW3) {
+                mMusicHoldTimer.start(skMusicHoldMs);
+            } else if (id == Interface::IButtons::Id::SW1) {
+                mCameraHoldTimer.start(skCameraHoldMs);
+            }
+        }
     }
 
     WatchSettingsLocal settings = Settings::LocalManager::GetInstance().getSettings();
@@ -2432,9 +2462,11 @@ void Backend::onPress(Interface::IButtons::Id id)
 
 void Backend::onRelease(Interface::IButtons::Id id)
 {
-    // Cancel the media-control hold if L2 is released before it elapses.
+    // Cancel a hold whose button is released before it elapses.
     if (id == Interface::IButtons::Id::SW3) {
         mMusicHoldTimer.stop();
+    } else if (id == Interface::IButtons::Id::SW1) {
+        mCameraHoldTimer.stop();
     }
 }
 
@@ -2458,6 +2490,19 @@ void Backend::musicHoldTimCallback(void *arg)
     // app's enMusicControl capability and pauses the app while the screen is shown.
     if (HWButtons::GetInstance().get(Interface::IButtons::Id::SW3)) {
         sendEventToGui(B2GEvent::MediaControlRequest{});
+    }
+}
+
+void Backend::cameraHoldTimCallback(void *arg)
+{
+    (void) arg;
+
+    // As for the music hold: armed only for L1 alone and cancelled by any other
+    // press, so only confirm L1 is still down (release-versus-expiry race). The
+    // GUI checks the screen and the active app, then asks for the press; the
+    // press itself waits on Bluetooth, which a timer callback must not.
+    if (HWButtons::GetInstance().get(Interface::IButtons::Id::SW1)) {
+        sendEventToGui(B2GEvent::CameraShutterRequest{});
     }
 }
 

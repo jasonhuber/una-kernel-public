@@ -96,6 +96,11 @@ struct MediaRemoteCommand {
     uint8_t command;
 };
 
+// Press the phone's camera shutter (Volume Up) through the Bluetooth remote:
+// the GUI's answer to CameraShutterRequest, once it has checked the screen up
+// and the active app let it.
+struct CameraShutter {};
+
 struct FindPhone {
     bool enable;
 };
@@ -313,6 +318,7 @@ using Data = std::variant<
         PhoneNotificationNegativeAction,
 
         MediaRemoteCommand,
+        CameraShutter,
 
         FindPhone,
         RequestEpo,
@@ -464,6 +470,11 @@ struct MediaNowPlaying {
 
 // Request to open the media-control screen (e.g. a long L2 button press).
 struct MediaControlRequest {};
+
+// L1 was held alone long enough to take a photo. The GUI decides whether the
+// hold is the camera's (a screen scrolling on held buttons, or an app that
+// turned the system holds off, keeps it) and answers with CameraShutter.
+struct CameraShutterRequest {};
 
 struct FindPhoneConfirmation {};
 
@@ -661,6 +672,7 @@ using Data = std::variant<
 
         MediaNowPlaying,
         MediaControlRequest,
+        CameraShutterRequest,
 
         FindPhoneConfirmation,
 

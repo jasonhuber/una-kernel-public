@@ -243,6 +243,11 @@ public:
                 } else if constexpr (std::is_same_v<T, G2BEvent::UserAppGlancesStop>) {
                     LOG_DEBUG("Backend. UserAppGlancesStop\n");
 
+                } else if constexpr (std::is_same_v<T, G2BEvent::CameraShutter>) {
+                    // The firmware presses Volume Up on the phone here and
+                    // vibrates; the simulator has neither, so it says so.
+                    LOG_INFO("Backend. Camera shutter pressed\n");
+                    mCameraShutters++;
                 } else if constexpr (std::is_same_v<T, G2BEvent::UserAppGlancesListReq>) {
                     LOG_DEBUG("Backend. UserAppGlancesListReq\n");
 
@@ -364,6 +369,12 @@ public:
             sendToGui(B2GEvent::PhoneNotificationAdd {notification, true});
         }
 
+        // Camera hold: what the firmware's timer sends once L1 has been held
+        // alone for 0.8 s (the simulator's keys are clicks, not holds).
+        if ('H' == c) {
+            sendToGui(B2GEvent::CameraShutterRequest {});
+        }
+
         if ('C' == c) {
             std::tm timeNow = getSystemTime();
             auto notification = std::make_shared<PhoneNotification>(
@@ -460,6 +471,9 @@ public:
 private:
     static constexpr uint32_t skGlancesCount = 3;
     uint32_t mGlanceCounter = 0;
+
+    // Camera shutters the GUI asked for (see the 'H' key).
+    uint32_t mCameraShutters = 0;
 
     Backend()
     {

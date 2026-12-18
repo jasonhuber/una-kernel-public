@@ -260,6 +260,8 @@ public:
      *          refuse it, or letting go would drop the user into the music
      *          screen. Answering here rather than not arming the timer keeps
      *          the decision with the side that knows what is on screen.
+     *          The claim covers the camera's held L1 too: a screen that runs
+     *          a list on held L2 runs it on held L1 the other way.
      */
     void claimL2Hold(bool claimed);
 
@@ -578,6 +580,7 @@ protected:
     void onDataEvent(const B2GEvent::PhoneNotificationRemove &evt);
     void onDataEvent(const B2GEvent::MediaNowPlaying &evt);
     void onDataEvent(const B2GEvent::MediaControlRequest &evt);
+    void onDataEvent(const B2GEvent::CameraShutterRequest &evt);
     void onDataEvent(const B2GEvent::FindPhoneConfirmation &evt);
     void onDataEvent(const B2GEvent::Settings &evt);
     void onDataEvent(const B2GEvent::SettingsLocal &evt);
